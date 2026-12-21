@@ -5,6 +5,7 @@ import { z } from "zod";
 import { hashPollPassword, verifyPollPassword } from "./poll-password.mjs";
 import { limiters } from "./rate-limits.server";
 import { ActionError, action, adminAction, pollPwAction } from "./safe-action";
+import { ServerActionError, handleServerResponse } from "./utils";
 
 vi.mock("@/lib/env", () => ({ env: { ADMIN_PASSWORD: "admin-secret" } }));
 
@@ -110,6 +111,33 @@ describe("action errors", () => {
       .action(async () => run())({ name: "too long" });
     expect(res?.validationErrors).toBeDefined();
     expect(run).not.toHaveBeenCalled();
+  });
+
+  test("the validation errors are nested by field, never shown as such", async () => {
+    const res = await action
+      .schema(
+        z.object({ slot: z.object({ end: z.string().min(1, "Trop court") }) }),
+      )
+      .action(async () => "done")({ slot: { end: "" } });
+    expect(res).toEqual({
+      validationErrors: { slot: { end: { _errors: ["Trop court"] } } },
+    });
+    // what the hooks do with the response of an action
+    expect(() => handleServerResponse(res)).toThrow("Validation error");
+  });
+
+  test("the data of an action is returned, its server error is thrown", async () => {
+    const done = action
+      .schema(z.object({}))
+      .action(async () => ({ success: true, message: "ok" }));
+    expect(handleServerResponse(await done({}))).toEqual({
+      success: true,
+      message: "ok",
+    });
+    const res = await failing(new ActionError("Ce vote n'existe plus"))({});
+    expect(() => handleServerResponse(res)).toThrow(
+      new ServerActionError("Ce vote n'existe plus"),
+    );
   });
 });
 
