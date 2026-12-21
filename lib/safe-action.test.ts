@@ -5,6 +5,7 @@ import { z } from "zod";
 import { hashPollPassword, verifyPollPassword } from "./poll-password.mjs";
 import { limiters } from "./rate-limits.server";
 import { ActionError, action, adminAction, pollPwAction } from "./safe-action";
+import { ServerActionError, handleServerResponse } from "./utils";
 
 vi.mock("@/lib/env", () => ({ env: { ADMIN_PASSWORD: "admin-secret" } }));
 
@@ -64,7 +65,7 @@ beforeEach(() => {
 
 describe("action errors", () => {
   const failing = (error: unknown) =>
-    action.schema(z.object({})).action(async () => {
+    action.inputSchema(z.object({})).action(async () => {
       throw error;
     });
 
@@ -106,10 +107,37 @@ describe("action errors", () => {
   test("invalid input is a validation error, the action doesn't run", async () => {
     const run = vi.fn();
     const res = await action
-      .schema(z.object({ name: z.string().max(3) }))
+      .inputSchema(z.object({ name: z.string().max(3) }))
       .action(async () => run())({ name: "too long" });
     expect(res?.validationErrors).toBeDefined();
     expect(run).not.toHaveBeenCalled();
+  });
+
+  test("the validation errors are nested by field, never shown as such", async () => {
+    const res = await action
+      .inputSchema(
+        z.object({ slot: z.object({ end: z.string().min(1, "Trop court") }) }),
+      )
+      .action(async () => "done")({ slot: { end: "" } });
+    expect(res).toEqual({
+      validationErrors: { slot: { end: { _errors: ["Trop court"] } } },
+    });
+    // what the hooks do with the response of an action
+    expect(() => handleServerResponse(res)).toThrow("Validation error");
+  });
+
+  test("the data of an action is returned, its server error is thrown", async () => {
+    const done = action
+      .inputSchema(z.object({}))
+      .action(async () => ({ success: true, message: "ok" }));
+    expect(handleServerResponse(await done({}))).toEqual({
+      success: true,
+      message: "ok",
+    });
+    const res = await failing(new ActionError("Ce vote n'existe plus"))({});
+    expect(() => handleServerResponse(res)).toThrow(
+      new ServerActionError("Ce vote n'existe plus"),
+    );
   });
 });
 
@@ -221,7 +249,7 @@ describe("pollPwAction", () => {
 
   test("the extended schemas keep the password check", async () => {
     const deleteSlot = pollPwAction
-      .schema(async (s) => s.extend({ slotId: z.string() }))
+      .inputSchema(async (s) => s.extend({ slotId: z.string() }))
       .action(async ({ parsedInput: { slotId } }) => `deleted ${slotId}`);
     polls.set("poll-1", "pw-1");
 

@@ -5,6 +5,8 @@ import {
   POLL_SLOTS_MAX_COUNT,
   createPollSchema,
   pollFormSchema,
+  pollSettingsSchema,
+  updatePollSchema,
 } from "./poll-schema";
 
 const valid = {
@@ -66,6 +68,118 @@ describe("createPollSchema", () => {
           ],
         }),
       ).toBe(false);
+  });
+});
+
+describe("email of a poll (optional)", () => {
+  test("missing, empty or valid", () => {
+    for (const email of [undefined, "", "lily@example.com", "a.b+c@d-e.fr"])
+      expect(parse({ email }), String(email)).toBe(true);
+  });
+
+  test("refused otherwise", () => {
+    for (const email of [
+      "lily",
+      "lily@example",
+      " lily@example.com",
+      "a..b@example.com",
+      null,
+    ])
+      expect(parse({ email }), String(email)).toBe(false);
+  });
+});
+
+describe("numbers of createPollSchema", () => {
+  test("only finite integers in their range", () => {
+    for (const value of [NaN, Infinity, -1, 1.5, 2147483648, "1", null])
+      expect(parse({ msBeforeAllowed: value }), String(value)).toBe(false);
+    expect(parse({ msBeforeAllowed: 2147483647 })).toBe(true);
+
+    for (const maxParticipants of [NaN, Infinity, 0, -1, 1.5, "10", undefined])
+      expect(
+        parse({ slots: [{ ...valid.slots[0], maxParticipants }] }),
+        String(maxParticipants),
+      ).toBe(false);
+  });
+});
+
+describe("pollFormSchema", () => {
+  const formSlot = {
+    startDate: new Date("2099-06-12"),
+    startTime: "16:00",
+    endDate: new Date("2099-06-12"),
+    endTime: "18:00",
+    maxParticipants: 10,
+  };
+  const form = (data: object) =>
+    pollFormSchema.safeParse({
+      type: "2",
+      title: "Foot",
+      description: "",
+      email: "",
+      password: "",
+      timeBeforeAllowedType: "2",
+      hoursBeforeAllowed: 1,
+      slots: [formSlot],
+      ...data,
+    });
+
+  test("a filled form is accepted, the number inputs give strings", () => {
+    expect(form({}).success).toBe(true);
+    expect(form({ hoursBeforeAllowed: "3" }).data?.hoursBeforeAllowed).toBe(
+      "3",
+    );
+    expect(form({ hoursBeforeAllowed: undefined }).success).toBe(true);
+    expect(
+      form({ slots: [{ ...formSlot, maxParticipants: "12" }] }).data?.slots[0]
+        .maxParticipants,
+    ).toBe(12);
+  });
+
+  test("an invalid field is refused, with its path", () => {
+    for (const [data, path] of [
+      [{ title: "" }, ["title"]],
+      [{ email: "lily" }, ["email"]],
+      [{ type: "3" }, ["type"]],
+      [{ hoursBeforeAllowed: "" }, ["hoursBeforeAllowed"]],
+      [{ hoursBeforeAllowed: "1.5" }, ["hoursBeforeAllowed"]],
+      [{ hoursBeforeAllowed: -1 }, ["hoursBeforeAllowed"]],
+    ] as const)
+      expect(form(data).error?.issues[0].path).toEqual(path);
+
+    for (const [slot, field] of [
+      [{ startDate: undefined }, "startDate"],
+      [{ endDate: "2099-06-12" }, "endDate"],
+      [{ maxParticipants: "" }, "maxParticipants"],
+      [{ maxParticipants: "0" }, "maxParticipants"],
+      [{ maxParticipants: "abc" }, "maxParticipants"],
+      [{ maxParticipants: undefined }, "maxParticipants"],
+    ] as const)
+      expect(
+        form({ slots: [{ ...formSlot, ...slot }] }).error?.issues[0].path,
+      ).toEqual(["slots", 0, field]);
+  });
+});
+
+describe("poll settings", () => {
+  test("a title is required, the description is optional", () => {
+    for (const data of [
+      { title: "Foot", description: "À 18h" },
+      { title: "Foot", description: "" },
+      { title: "Foot" },
+    ]) {
+      expect(pollSettingsSchema.safeParse(data).data).toEqual(data);
+      expect(
+        updatePollSchema.safeParse({ ...data, password: "pw" }).success,
+      ).toBe(true);
+    }
+    for (const data of [{}, { title: "" }, { title: "Foot", description: 1 }]) {
+      expect(pollSettingsSchema.safeParse(data).success).toBe(false);
+      expect(
+        updatePollSchema.safeParse({ ...data, password: "pw" }).success,
+      ).toBe(false);
+    }
+    expect(updatePollSchema.safeParse({ title: "Foot" }).success).toBe(false);
   });
 });
 

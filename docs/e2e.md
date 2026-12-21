@@ -72,6 +72,7 @@ vraies clés (webhook Discord, VAPID). La suite ne s'en sert jamais :
 | Fichier                    | Parcours                                                                                        |
 | -------------------------- | ----------------------------------------------------------------------------------------------- |
 | `securite.spec.ts`         | en-têtes de sécurité (pages, actions serveur, service worker), statistiques sans query string, 50 créneaux au plus (formulaire, action serveur) |
+| `validation.spec.ts`       | saisies valides acceptées et invalides refusées : création, vote, réglages (mot de passe, titre, créneau), recherche par e-mail |
 
 Règles suivies :
 

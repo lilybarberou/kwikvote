@@ -10,6 +10,7 @@ import { usePoll } from "@/hooks/use-poll";
 import {
   POLL_SLOTS_MAX_COUNT,
   POLL_SLOTS_MAX_COUNT_MESSAGE,
+  PollFormInput,
   PollFormSchema,
   pollFormSchema,
 } from "@/lib/schema/poll-schema";
@@ -29,7 +30,11 @@ const slotDefaultValues = {
 
 export const PollForm = () => {
   const { createPollMutation } = usePoll();
-  const { register, control, handleSubmit, watch } = useForm<PollFormSchema>({
+  const { register, control, handleSubmit, watch } = useForm<
+    PollFormInput,
+    unknown,
+    PollFormSchema
+  >({
     defaultValues: {
       type: "1",
       timeBeforeAllowedType: "1",

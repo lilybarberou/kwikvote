@@ -2,7 +2,11 @@ import { describe, expect, expectTypeOf, test } from "vitest";
 import { z } from "zod";
 
 import { POLL_SLOTS_MAX_COUNT } from "./poll-schema";
-import { createVoteSchema } from "./vote-schema";
+import {
+  VOTE_NAME_MAX_LENGTH,
+  createVoteSchema,
+  updateVoteNameSchema,
+} from "./vote-schema";
 
 const choice = (i: number) => ({
   id: `choice-${i}`,
@@ -86,6 +90,26 @@ describe("createVoteSchema", () => {
       [{ ...choice(0), priority: "true" }],
     ])
       expect(createVoteSchema.safeParse(vote({ choices })).success).toBe(false);
+  });
+
+  test("the name is limited, the subscription complete or missing", () => {
+    const name = "a".repeat(VOTE_NAME_MAX_LENGTH);
+    const subscription = { endpoint: "https://push", auth: "a", p256dh: "p" };
+    const rename = { voteId: "vote", name, subscription };
+    expect(createVoteSchema.safeParse(vote({ name })).success).toBe(true);
+    expect(updateVoteNameSchema.safeParse(rename).success).toBe(true);
+
+    for (const data of [
+      { name: `${name}a` },
+      { name: undefined },
+      { subscription: { endpoint: "https://push" } },
+      { subscription: null },
+    ]) {
+      expect(createVoteSchema.safeParse(vote(data)).success).toBe(false);
+      expect(
+        updateVoteNameSchema.safeParse({ ...rename, ...data }).success,
+      ).toBe(false);
+    }
   });
 
   test("the inferred types are unchanged", () => {
