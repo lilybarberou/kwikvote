@@ -18,7 +18,7 @@ import { useIsClient } from "usehooks-ts";
 import { z } from "zod";
 
 const SearchSchema = z.object({
-  email: z.string().email(),
+  email: z.email(),
 });
 
 export const Home = () => {

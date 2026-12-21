@@ -12,7 +12,7 @@ import { useForm } from "react-hook-form";
 import { z } from "zod";
 
 const SearchSchema = z.object({
-  email: z.string().email(),
+  email: z.email(),
 });
 type SearchSchema = z.infer<typeof SearchSchema>;
 
