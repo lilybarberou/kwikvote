@@ -65,7 +65,7 @@ beforeEach(() => {
 
 describe("action errors", () => {
   const failing = (error: unknown) =>
-    action.schema(z.object({})).action(async () => {
+    action.inputSchema(z.object({})).action(async () => {
       throw error;
     });
 
@@ -107,7 +107,7 @@ describe("action errors", () => {
   test("invalid input is a validation error, the action doesn't run", async () => {
     const run = vi.fn();
     const res = await action
-      .schema(z.object({ name: z.string().max(3) }))
+      .inputSchema(z.object({ name: z.string().max(3) }))
       .action(async () => run())({ name: "too long" });
     expect(res?.validationErrors).toBeDefined();
     expect(run).not.toHaveBeenCalled();
@@ -115,7 +115,7 @@ describe("action errors", () => {
 
   test("the validation errors are nested by field, never shown as such", async () => {
     const res = await action
-      .schema(
+      .inputSchema(
         z.object({ slot: z.object({ end: z.string().min(1, "Trop court") }) }),
       )
       .action(async () => "done")({ slot: { end: "" } });
@@ -128,7 +128,7 @@ describe("action errors", () => {
 
   test("the data of an action is returned, its server error is thrown", async () => {
     const done = action
-      .schema(z.object({}))
+      .inputSchema(z.object({}))
       .action(async () => ({ success: true, message: "ok" }));
     expect(handleServerResponse(await done({}))).toEqual({
       success: true,
@@ -249,7 +249,7 @@ describe("pollPwAction", () => {
 
   test("the extended schemas keep the password check", async () => {
     const deleteSlot = pollPwAction
-      .schema(async (s) => s.extend({ slotId: z.string() }))
+      .inputSchema(async (s) => s.extend({ slotId: z.string() }))
       .action(async ({ parsedInput: { slotId } }) => `deleted ${slotId}`);
     polls.set("poll-1", "pw-1");
 
